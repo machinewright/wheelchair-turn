@@ -254,6 +254,7 @@ function showRoute(input, r, widenedTo) {
   v.textContent = (widenedTo ? `At ${fmt(widenedTo)} wide it gets ${what}: ` : `Yes, it gets ${what}: `) +
     (n === 0 ? 'in one go, without backing up.' : `going forward and back ${n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'}.`) +
     ` The closest it comes to a wall or the door is ${fmt(gap)} (you asked for at least ${fmt(input.margin)}).`;
+  if (!widenedTo) v.textContent += ' That is on paper, on a flat empty floor: try it for real before you buy or build.';
   if (widenedTo) v.textContent += ` Yours is ${fmt(input.orig)}: that's about ${fmt(widenedTo - input.orig)} short. This is the narrowest width the search found a way through, so allow more in real life.`;
   if (gap < 0.05 && !widenedTo) { const w = document.createElement('span'); w.className = 'warn'; w.textContent = ' That is very tight: real steering is never this exact, and knuckles, bags and feet that move need room too. Try a bigger gap to keep to see whether a more forgiving way exists.'; v.append(w); }
   const st = describe(dev, sc, start, segs, piece);
