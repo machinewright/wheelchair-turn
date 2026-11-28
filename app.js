@@ -65,7 +65,8 @@ function read() {
 
 function stopAll() { live.forEach(w => w.terminate()); live = []; runId++; }
 const JOBS = [{ backward: true, offset: [0, 0, 0] }, { backward: true, offset: [0.5, 0.5, 0.5] }, { backward: false, offset: [0, 0, 0] }, { backward: false, offset: [0.5, 0.5, 0.5] }];
-function portfolio(input) {
+// grace: once one search has a route, how long the others get to find a better one (0 = only 'is there a way?')
+function portfolio(input, grace = 3000) {
   const id = runId, par = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)), results = [];
   return new Promise(resolve => {
     let next = 0, done = 0, firstOk = null;
@@ -73,12 +74,11 @@ function portfolio(input) {
       if (id !== runId || next >= JOBS.length) return;
       const job = JOBS[next++], w = new Worker('worker.js');
       live.push(w);
-      // once one search has a route, the others get 3 more seconds
       w.onmessage = ({ data }) => {
         w.terminate(); live = live.filter(x => x !== w);
         if (id !== runId) return;
         results.push(data); done++;
-        if (data.ok && !firstOk) firstOk = setTimeout(() => { if (id === runId && done < JOBS.length) { live.forEach(x => x.terminate()); live = []; next = JOBS.length; resolve(results); } }, 3000);
+        if (data.ok && !firstOk) firstOk = setTimeout(() => { if (id === runId && done < JOBS.length) { live.forEach(x => x.terminate()); live = []; next = JOBS.length; resolve(results); } }, grace);
         if (done === JOBS.length) { clearTimeout(firstOk); resolve(results); } else launch();
       };
       w.postMessage({ dev: input.dev, hall: input.hall, margin: input.margin, approach: input.approach, ...job });
@@ -294,20 +294,31 @@ function widened(input, g) {
 }
 async function widen(input) {
   reset(input, 'Trying wider… (this can take a minute)');
-  const id = runId;
-  let lo = input.hall.doorWidth, hi = Math.round((lo + 0.6) * 100) / 100;
-  let good = best(await portfolio(widened(input, hi)));
+  const id = runId, has = async g => best(await portfolio(widened(input, g), 0));
+  // try 30 cm wider first, then 60; then halve the interval down to 1.5 cm. The probes only ask whether there is a
+  // way at all; the route shown comes from a full search at the final width.
+  let lo = input.hall.doorWidth, hi = Math.round((lo + 0.3) * 100) / 100;
+  let good = await has(hi);
   if (id !== runId) return;
-  if (!good.ok) { showFail(input, good, hi); return; }
+  if (!good.ok) {
+    lo = hi; hi = Math.round((input.hall.doorWidth + 0.6) * 100) / 100;
+    $('verdict').textContent = `Trying wider… now ${fmt(hi)}`;
+    good = await has(hi);
+    if (id !== runId) return;
+    if (!good.ok) { showFail(input, good, hi); return; }
+  }
   while (hi - lo > 0.015) {
     const mid = Math.round((lo + hi) / 2 * 100) / 100; if (mid <= lo || mid >= hi) break;
     $('verdict').textContent = `Trying wider… now ${fmt(mid)}`;
-    const r = best(await portfolio(widened(input, mid)));
+    const r = await has(mid);
     if (id !== runId) return;
     if (r.ok) { hi = mid; good = r; } else lo = mid;
   }
   const w = widened(input, hi);
-  showRoute(w, good, hi);
+  $('verdict').textContent = `Found a way at ${fmt(hi)}; looking for the simplest one…`;
+  const full = best(await portfolio(w));
+  if (id !== runId) return;
+  showRoute(w, full.ok && full.shunts <= good.shunts ? full : good, hi);
 }
 $('form').addEventListener('submit', e => {
   e.preventDefault();
