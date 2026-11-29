@@ -1,5 +1,7 @@
 # Will my wheelchair or scooter get through?
 
+> **Moved:** this is now part of [Will it get in?](https://machinewright.github.io/will-it-get-in/) ([source](https://github.com/machinewright/will-it-get-in)). The page here only redirects; the history stays.
+
 A single web page: enter the size of a wheelchair or mobility scooter and of a hallway with a side door (or an
 L-shaped corner). It searches for a way to make the turn (forwards and back, straight, curving, or turning on the
 spot), animates it and lists the steps, or says no way was found, and can try wider doorways or hallways.
